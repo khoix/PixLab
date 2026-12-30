@@ -62,13 +62,7 @@ if (isProduction && fs.existsSync(distPath)) {
       // If the request has a file extension, it's a file request - don't serve index.html
       const ext = path.extname(req.path);
       if (ext && ext !== '.html') {
-        // Check if file exists
-        const filePath = path.join(staticPath, req.path);
-        if (fs.existsSync(filePath)) {
-          // File exists, express.static should have handled it, but if not, serve it
-          return res.sendFile(filePath);
-        }
-        // File doesn't exist, return 404
+        // express.static above has already served every file there is
         return res.status(404).send('Not found');
       }
       // No extension or .html - serve index.html for SPA routing
@@ -98,10 +92,7 @@ if (isProduction && fs.existsSync(distPath)) {
       // Only serve index.html for routes, not for file requests
       const ext = path.extname(req.path);
       if (ext && ext !== '.html') {
-        const filePath = path.join(clientPath, req.path);
-        if (fs.existsSync(filePath)) {
-          return res.sendFile(filePath);
-        }
+        // express.static above has already served every file there is
         return res.status(404).send('Not found');
       }
       res.sendFile(path.join(clientPath, 'index.html'));
