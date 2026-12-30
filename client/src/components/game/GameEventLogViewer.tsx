@@ -9,6 +9,23 @@ import { Plus, Minus } from 'lucide-react';
 /**
  * Props for GameEventLogViewer component
  */
+/** Storage throws when the browser blocks it, as it can inside another site's frame. */
+function readFontSize(): string | null {
+  try {
+    return localStorage.getItem('eventLogFontSize');
+  } catch {
+    return null;
+  }
+}
+
+function writeFontSize(size: number): void {
+  try {
+    localStorage.setItem('eventLogFontSize', size.toString());
+  } catch {
+    // The size then lasts until the page closes
+  }
+}
+
 interface GameEventLogViewerProps {
   /** Maximum number of events to display (default: 200) */
   maxEntries?: number;
@@ -45,8 +62,8 @@ export const GameEventLogViewer: React.FC<GameEventLogViewerProps> = React.memo(
   
   // Font size state (default: 14px / text-sm)
   const [fontSize, setFontSize] = useState(() => {
-    const saved = localStorage.getItem('eventLogFontSize');
-    return saved ? parseInt(saved, 10) : 14;
+    const saved = parseInt(readFontSize() ?? '', 10);
+    return Number.isFinite(saved) ? Math.min(24, Math.max(10, saved)) : 14;
   });
 
   // The stored size is shared with the desktop panel, where the range is
@@ -116,7 +133,7 @@ export const GameEventLogViewer: React.FC<GameEventLogViewerProps> = React.memo(
   const increaseFontSize = useCallback(() => {
     setFontSize(prev => {
       const newSize = Math.min(prev + 2, 24); // Max 24px
-      localStorage.setItem('eventLogFontSize', newSize.toString());
+      writeFontSize(newSize);
       return newSize;
     });
   }, []);
@@ -124,7 +141,7 @@ export const GameEventLogViewer: React.FC<GameEventLogViewerProps> = React.memo(
   const decreaseFontSize = useCallback(() => {
     setFontSize(prev => {
       const newSize = Math.max(prev - 2, 10); // Min 10px
-      localStorage.setItem('eventLogFontSize', newSize.toString());
+      writeFontSize(newSize);
       return newSize;
     });
   }, []);

@@ -225,7 +225,7 @@ test.describe('Menu ambience — broadcast glitch and title glimmer', () => {
     const maskImage = await glint.evaluate(
       (el) => getComputedStyle(el).maskImage || (getComputedStyle(el) as any).webkitMaskImage,
     );
-    expect(maskImage).toMatch(/url\(.*pixlab3\.PNG/i);
+    expect(maskImage).toMatch(/url\(.*pixlab-title.*\.webp/i);
 
     await page.evaluate(() => window.__PIXLAB_FX__?.trigger('glimmer'));
     await expect(page.getByTestId('title-screen')).toHaveAttribute('data-glimmer', 'true');

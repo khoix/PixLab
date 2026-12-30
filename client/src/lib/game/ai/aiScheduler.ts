@@ -10,6 +10,7 @@
 // Skipped entities keep their own clock: when they are next processed they
 // receive the real elapsed time (capped), so movement cadence is unchanged.
 
+import { ITCH } from '../../itch';
 import type { Entity } from '../types';
 
 export const AI_STAGGER_GROUPS = 3;
@@ -175,7 +176,7 @@ export const AI_QUERY_PARAM = 'ai';
 export const AI_STORAGE_KEY = 'pixlab:aiScheduler';
 
 export function syncAiSchedulerFromUrl(): boolean {
-  if (typeof window === 'undefined') return true;
+  if (ITCH || typeof window === 'undefined') return true;
   let enabled = true;
   try {
     const params = new URLSearchParams(window.location.search);
