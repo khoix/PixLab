@@ -136,5 +136,5 @@ npm run db:push
 
 ## License
 
-MIT
+Copyright © 2026 khoix. All rights reserved: see [LICENSE](LICENSE).
 
