@@ -122,6 +122,6 @@ export function getGauntletsSleeveImagePath(): string {
 
 // Generate image filename for mob
 export function getMobImagePath(subtype: string): string {
-  return `${BASE_URL}imgs/compendium/mobs/${subtype}.png`;
+  return `${BASE_URL}imgs/compendium/mobs/${subtype}.webp`;
 }
 

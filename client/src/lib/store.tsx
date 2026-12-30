@@ -3,6 +3,7 @@ import { GameState, Item, PlayerStats } from './game/types';
 import { INITIAL_STATS } from './game/constants';
 import { calculateSellValue } from './game/items';
 import { encodeGameState, decodeGameState } from './game/codec';
+import { cleanCompendium, cleanItems, cleanLevel, cleanLoadout, cleanMods, cleanSettings, cleanStats } from './game/saveValidation';
 import { normalizeMobileControlType } from './game/normalizeMobileControlType';
 import { normalizeTouchSensitivity } from './game/touch/touchSensitivity';
 import { eventLogger } from './game/eventLogger';
@@ -119,31 +120,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const stateWithCode: GameState = {
             uid: '',
             screen: parsed.screen || 'title',
-            currentLevel: parsed.currentLevel ?? 1,
-            stats: parsed.stats || { ...INITIAL_STATS },
-            inventory: Array.isArray(parsed.inventory) ? parsed.inventory : [],
-            loadout: parsed.loadout || { weapon: null, armor: null, utility: null },
-            activeMods: Array.isArray(parsed.activeMods) ? parsed.activeMods : [],
-            bossDrops: Array.isArray(parsed.bossDrops) ? parsed.bossDrops : [],
-            compendium: Array.isArray(parsed.compendium) ? parsed.compendium : [],
+            currentLevel: cleanLevel(parsed.currentLevel),
+            stats: cleanStats(parsed.stats),
+            inventory: cleanItems(parsed.inventory),
+            loadout: cleanLoadout(parsed.loadout),
+            activeMods: cleanMods(parsed.activeMods),
+            bossDrops: cleanItems(parsed.bossDrops),
+            compendium: cleanCompendium(parsed.compendium),
             activeScrollEffects: parsed.activeScrollEffects || { threatSense: false, lootSense: false, phasing: null },
             temporaryVisionBoost: parsed.temporaryVisionBoost || null,
             pendingScrollAction: parsed.pendingScrollAction || null,
-            settings: {
-              musicVolume: parsed.settings?.musicVolume ?? 0.5,
-              sfxVolume: parsed.settings?.sfxVolume ?? 0.5,
-              joystickPosition: parsed.settings?.joystickPosition ?? 'left',
-              mobileControlType: normalizeMobileControlType(parsed.settings?.mobileControlType),
-              gameplayView: parsed.settings?.gameplayView === 'perspective' ? 'perspective' : 'top-down',
-              renderQuality: parsed.settings?.renderQuality ?? 'auto',
-              controlOpacity: parsed.settings?.controlOpacity ?? 0.85,
-              controlSize: parsed.settings?.controlSize ?? 1,
-              dpadSize: parsed.settings?.dpadSize ?? 1,
-              touchSensitivity: normalizeTouchSensitivity(parsed.settings?.touchSensitivity),
-              sectorTimerSide: parsed.settings?.sectorTimerSide === 'left' ? 'left' : 'right',
-              hapticsEnabled: parsed.settings?.hapticsEnabled ?? true,
-              relaxedTimer: parsed.settings?.relaxedTimer === true,
-            },
+            settings: cleanSettings(parsed.settings),
           };
           // Regenerate code from saved state to ensure it's up to date
           try {
@@ -453,6 +440,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         case 'LOAD_STATE':
           // Load state from decoded code
           Object.assign(newState, action.payload);
+          // What this browser has already unlocked stays unlocked
+          newState.compendium = cleanCompendium([...prev.compendium, ...(action.payload.compendium ?? [])]);
           // Regenerate code from loaded state
           newState.uid = encodeGameState(newState);
           // Save immediately when loading from code

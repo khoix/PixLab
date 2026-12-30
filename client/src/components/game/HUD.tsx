@@ -6,6 +6,7 @@ import { getSectorTimeLeftSec } from '../../lib/game/sectorTimer';
 import { useIsMobile, useIsLandscapePhone } from '../../hooks/use-mobile';
 import { EyeOff } from 'lucide-react';
 import { SectorTimerBar } from './SectorTimerBar';
+import { runtimeVisionDebuffRef } from '../../lib/game/runtimeRefs';
 
 interface HUDProps {
   isShop: boolean;
@@ -35,7 +36,7 @@ export const HUD: React.FC<HUDProps> = ({ isShop, isBoss }) => {
     if (state.screen !== 'run') return;
 
     const interval = setInterval(() => {
-      setVisionDebuff(window.__PIXLAB_RUNTIME__?.getVisionDebuff() ?? 0);
+      setVisionDebuff(runtimeVisionDebuffRef.current);
     }, 150);
 
     return () => clearInterval(interval);

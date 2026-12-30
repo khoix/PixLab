@@ -32,8 +32,9 @@ const INITIAL_STATE: MusicPreloadState = {
 };
 
 async function openCache(): Promise<Cache | null> {
-  if (typeof caches === 'undefined') return null;
   try {
+    // Inside the try: with storage blocked, even naming it can throw
+    if (typeof caches === 'undefined') return null;
     return await caches.open(CACHE_NAME);
   } catch {
     return null;

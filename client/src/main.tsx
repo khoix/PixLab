@@ -1,5 +1,10 @@
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import "@fontsource/press-start-2p/latin-400.css";
+import "@fontsource/press-start-2p/latin-ext-400.css";
+import "@fontsource/vt323/latin-400.css";
+import "@fontsource/vt323/latin-ext-400.css";
+import { ITCH, keepKeyboard } from "./lib/itch";
 import { initPerfMonitoring, perfMonitor } from "./lib/game/perfMonitor";
 import { initGameInput } from "./lib/game/gameInput";
 import { initRenderQuality } from "./lib/game/renderQuality";
@@ -39,6 +44,7 @@ import { initScalingApi } from "./lib/game/scaling";
 import { initItemIconsApi, preloadItemIcons } from "./lib/game/itemIcons";
 import "./lib/game/testHooks";
 
+if (ITCH) keepKeyboard();
 initPerfMonitoring();
 initGameInput();
 initRenderQuality();

@@ -45,3 +45,17 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  itch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: itch.io build, in a frame on another site
+        run: npm run test:itch

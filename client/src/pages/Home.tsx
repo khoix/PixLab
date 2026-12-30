@@ -4,17 +4,27 @@ import { useLocation } from '../lib/router';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { useToast } from '../hooks/use-toast';
-import pixlabImage from '../assets/pixlab3.PNG';
+import pixlabImage from '../assets/pixlab-title.webp';
+import { AboutPage } from '../components/AboutPage';
+import { offerOwnTab } from '../lib/itch';
+import { markPlayEntry } from '../lib/playEntry';
 import { audioManager, startThemeMusic } from '../lib/audio';
 import { useMusicPreload } from '../hooks/use-music-preload';
 import { useRandomPulse } from '../hooks/use-random-pulse';
 import { MusicPreloadBar } from '../components/MusicPreloadBar';
 
+const PRIMARY_BUTTON =
+  'w-full h-14 text-xl font-pixel bg-primary text-black hover:bg-primary/80 pixel-corners shadow-[0_0_20px_rgba(0,255,245,0.4)] transition-all hover:scale-105';
+
 export default function Home() {
   const { state, dispatch, resetGame, loadFromCode } = useGame();
   const [, setLocation] = useLocation();
   const [codeInput, setCodeInput] = React.useState('');
+  const [showAbout, setShowAbout] = React.useState(false);
   const { toast } = useToast();
+  // A run worth going back to: alive, and past the untouched first sector
+  const canContinue =
+    state.stats.hp > 0 && (state.currentLevel > 1 || state.inventory.length > 0 || state.stats.coins > 0);
   const { state: preload, ready: menuReady } = useMusicPreload();
   // Title screen ambience is the artwork glimmer only; the broadcast glitch runs on the lobby.
   const { active: glimmering } = useRandomPulse('glimmer', {
@@ -37,6 +47,18 @@ export default function Home() {
     }
   }, []);
 
+  const enterLobby = () => {
+    dispatch({ type: 'SET_SCREEN', payload: 'lobby' });
+    // Mark that we're intentionally navigating to /play (not a page refresh)
+    markPlayEntry();
+    setLocation('/play');
+  };
+
+  const handleContinue = () => {
+    startThemeMusic();
+    enterLobby();
+  };
+
   const handleStart = () => {
     startThemeMusic();
     // If no code is inputted, start a new game from Sector 1
@@ -46,10 +68,7 @@ export default function Home() {
       dispatch({ type: 'SET_MODS', payload: [] });
       dispatch({ type: 'CLEAR_BOSS_DROPS' });
     }
-    dispatch({ type: 'SET_SCREEN', payload: 'lobby' });
-    // Mark that we're intentionally navigating to /play (not a page refresh)
-    sessionStorage.setItem('navigated_to_play', 'true');
-    setLocation('/play');
+    enterLobby();
   };
 
   const handleLoad = () => {
@@ -62,10 +81,7 @@ export default function Home() {
           description: "State restored from code", 
           className: "bg-green-900 border-green-500 text-green-100" 
         });
-        dispatch({ type: 'SET_SCREEN', payload: 'lobby' });
-        // Mark that we're intentionally navigating to /play (not a page refresh)
-        sessionStorage.setItem('navigated_to_play', 'true');
-        setLocation('/play');
+        enterLobby();
       } else {
         toast({ 
           title: "INVALID CODE", 
@@ -118,12 +134,22 @@ export default function Home() {
 
         {menuReady ? (
           <div className="w-full space-y-4 mt-8" data-testid="title-menu">
+            {canContinue && (
+              <Button
+                data-testid="continue-button"
+                className={PRIMARY_BUTTON}
+                onClick={handleContinue}
+              >
+                CONTINUE
+              </Button>
+            )}
             <Button 
                 data-testid="start-run-button"
-                className="w-full h-14 text-xl font-pixel bg-primary text-black hover:bg-primary/80 pixel-corners shadow-[0_0_20px_rgba(0,255,245,0.4)] transition-all hover:scale-105"
+                variant={canContinue ? 'outline' : 'default'}
+                className={canContinue ? 'w-full h-12 font-pixel text-sm border-white/20 hover:bg-white/10' : PRIMARY_BUTTON}
                 onClick={handleStart}
             >
-                START RUN
+                {canContinue ? 'NEW RUN' : 'START RUN'}
             </Button>
             
             <div className="flex gap-2">
@@ -137,11 +163,28 @@ export default function Home() {
                     LOAD
                 </Button>
             </div>
+            {offerOwnTab() && (
+              <p className="text-center font-mono text-base text-muted-foreground" data-testid="own-tab">
+                Safari may forget your progress inside this page.{' '}
+                <a href={window.location.href} target="_blank" rel="noopener" className="text-primary underline">
+                  Play in its own tab
+                </a>
+              </p>
+            )}
+            <button
+              type="button"
+              data-testid="about-button"
+              className="mx-auto block min-h-11 px-4 font-mono text-lg text-muted-foreground hover:text-primary"
+              onClick={() => setShowAbout(true)}
+            >
+              ABOUT
+            </button>
           </div>
         ) : (
           <MusicPreloadBar state={preload} />
         )}
       </div>
+      <AboutPage open={showAbout} onOpenChange={setShowAbout} />
     </div>
   );
 }

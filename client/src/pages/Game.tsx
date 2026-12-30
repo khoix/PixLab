@@ -45,7 +45,12 @@ import {
   filterItemsByType,
   emptyFilterMessage,
 } from '@/components/game/inventory/ItemTypeFilterBar';
-import pixlabImage from '../assets/pixlab3.PNG';
+import pixlabImage from '../assets/pixlab-title.webp';
+import { AboutPage } from '../components/AboutPage';
+import { SaveCodeDialog } from '../components/SaveCodeDialog';
+import { copyText } from '../lib/copyText';
+import { ITCH } from '../lib/itch';
+import { consumePlayEntry, markPlayEntry } from '../lib/playEntry';
 import { MazeBackground } from '../components/MazeBackground';
 import { BroadcastGlitchScope } from '../components/BroadcastGlitch';
 import { useIsMobile, useIsLandscapePhone } from '../hooks/use-mobile';
@@ -199,6 +204,8 @@ export default function Game() {
   const [standingOnPortal, setStandingOnPortal] = useState(false);
   const portalApiRef = React.useRef<PortalApi | null>(null);
   const [lobbyTab, setLobbyTab] = useState('mission');
+  const [codeToShow, setCodeToShow] = useState<string | null>(null);
+  const [showAbout, setShowAbout] = useState(false);
   const [showInventory, setShowInventory] = useState(false);
   const [lastItemCount, setLastItemCount] = useState(state.inventory.length);
   const [gameOverState, setGameOverState] = useState<{ type: 'death' | 'timeout' } | null>(null);
@@ -372,7 +379,7 @@ export default function Game() {
     hasHandledRefresh.current = true;
 
     // Check if this is a page refresh (no navigation flag) vs normal navigation
-    const wasNavigated = sessionStorage.getItem('navigated_to_play');
+    const wasNavigated = consumePlayEntry();
     
     // If we're on /play and the game state shows an active game (not title screen)
     if (location === '/play' && (state.screen === 'run' || state.screen === 'lobby' || state.screen === 'shop')) {
@@ -386,31 +393,21 @@ export default function Game() {
           setLocation('/');
           return;
         }
-        // Reset game state (this cleans up everything)
-        resetGame();
-        // Navigate to Home immediately (no game over UI shown)
+        // The save stays, and Home offers it as CONTINUE
         setLocation('/');
-      } else {
-        // Clear the flag for next time (normal navigation, not a refresh)
-        sessionStorage.removeItem('navigated_to_play');
       }
     }
   }, [location, state.screen, resetGame, setLocation, state.stats.hp]);
 
   const handleCopyCode = async () => {
-    try {
-      await navigator.clipboard.writeText(state.uid);
+    if (await copyText(state.uid)) {
       toast({ 
         title: "CODE COPIED", 
         description: "Full code copied to clipboard", 
         className: "bg-green-900 border-green-500 text-green-100" 
       });
-    } catch (err) {
-      toast({ 
-        title: "COPY FAILED", 
-        description: "Could not copy to clipboard", 
-        className: "bg-red-900 border-red-500 text-red-100" 
-      });
+    } else {
+      setCodeToShow(state.uid);
     }
   };
 
@@ -671,7 +668,7 @@ export default function Game() {
     // Navigate to lobby instead of Home
     dispatch({ type: 'SET_SCREEN', payload: 'lobby' });
     // Mark that we're intentionally navigating to /play (not a page refresh)
-    sessionStorage.setItem('navigated_to_play', 'true');
+    markPlayEntry();
     setLocation('/play');
   };
 
@@ -1484,7 +1481,7 @@ export default function Game() {
                         </div>
                       </RadioGroup>
                     </div>
-                    <div data-testid="diagnostics-settings">
+                    {!ITCH && <div data-testid="diagnostics-settings">
                       <label className="text-lg font-pixel text-primary mb-2 block">DIAGNOSTICS OVERLAY</label>
                       <RadioGroup
                         value={diagnosticsOn.toString()}
@@ -1509,7 +1506,15 @@ export default function Game() {
                         launches at its saved URL, so a query parameter can never reach it —
                         this is the only way to turn it on there.
                       </p>
-                    </div>
+                    </div>}
+                    <Button
+                      variant="outline"
+                      data-testid="lobby-about-button"
+                      className="font-pixel text-xs border-white/20 hover:bg-white/10"
+                      onClick={() => setShowAbout(true)}
+                    >
+                      ABOUT
+                    </Button>
                     {!isMobile && (
                       <div data-testid="relaxed-timer-settings">
                         <label className="text-lg font-pixel text-primary mb-2 block">RELAXED SECTOR TIMER</label>
@@ -1556,6 +1561,8 @@ export default function Game() {
           </p>
         </div>
         </div>
+        <SaveCodeDialog code={codeToShow} onClose={() => setCodeToShow(null)} />
+        <AboutPage open={showAbout} onOpenChange={setShowAbout} />
       </BroadcastGlitchScope>
     );
   }

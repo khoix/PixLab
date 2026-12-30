@@ -1,5 +1,6 @@
 import { Router, Switch, Route } from "wouter";
 import { BASE_PATH } from "./lib/router";
+import { ITCH, itchRouter } from "./lib/itch";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -15,11 +16,11 @@ const basePath = BASE_PATH === "/" ? "/" : BASE_PATH.replace(/\/$/, "");
 
 function AppRouter() {
   return (
-    <Router base={basePath}>
+    <Router {...(ITCH ? itchRouter : { base: basePath })}>
       <Switch>
         <Route path="/" component={Home} />
         <Route path="/play" component={Game} />
-        <Route path="/decode" component={Decode} />
+        {!ITCH && <Route path="/decode" component={Decode} />}
         <Route component={NotFound} />
       </Switch>
     </Router>

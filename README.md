@@ -21,8 +21,7 @@ A pixel-art cyberpunk mythology roguelike maze crawler. Navigate procedurally ge
 - **UI Components**: Radix UI primitives
 - **State Management**: Custom React context/store
 - **Routing**: Wouter
-- **Backend**: Express.js (optional server component)
-- **Database**: PostgreSQL with Drizzle ORM (if using server features)
+- **Server**: Express.js, only to serve the built files
 
 ## Installation
 
@@ -35,12 +34,6 @@ cd pixlab
 2. Install dependencies:
 ```bash
 npm install
-```
-
-3. (Optional) Set up environment variables for server features:
-```bash
-# Create a .env file if using database features
-DATABASE_URL=your_database_url
 ```
 
 ## Running the Application
@@ -127,14 +120,17 @@ pixlab/
 npm run check
 ```
 
-### Database Migrations
+### itch.io
 
-If using database features:
-```bash
-npm run db:push
-```
+`npm run build:itch` makes the itch.io version in `dist-itch/`, checks it, and puts the ZIP to upload in
+`build/itch/`. Or let GitHub build it: **Actions → itch.io build → Run workflow**. `npm run test:itch`
+plays that build in a frame on another site, as itch.io shows it.
 
 ## License
 
 Copyright © 2026 khoix. All rights reserved: see [LICENSE](LICENSE).
+
+The fonts and code libraries keep their own licenses. Every build writes them to `licenses.txt`, which
+the About page shows. A package published without its license's text stops the build until the text is
+added to `script/licenses/`.
 

@@ -1,7 +1,18 @@
 import { GameState, Item } from './types';
 import { INITIAL_STATS } from './constants';
-import { normalizeMobileControlType } from './normalizeMobileControlType';
-import { DEFAULT_TOUCH_SENSITIVITY, normalizeTouchSensitivity } from './touch/touchSensitivity';
+import { DEFAULT_TOUCH_SENSITIVITY } from './touch/touchSensitivity';
+import {
+  MAX_CODE_LENGTH,
+  MAX_SAVE_LENGTH,
+  cleanItems,
+  cleanLevel,
+  cleanLoadout,
+  cleanMods,
+  cleanSettings,
+  cleanStats,
+  compendiumFromBits,
+  compendiumToBits,
+} from './saveValidation';
 
 /**
  * Base128 encoding with URL-safe, copy-friendly characters
@@ -168,7 +179,12 @@ function dictionaryDecompress(str: string): string {
   // Replace tokens with dictionary entries (in reverse order to avoid conflicts)
   for (let i = dictionary.length - 1; i >= 0; i--) {
     const token = `\x01${String.fromCharCode(32 + i)}\x01`;
-    decompressed = decompressed.replace(new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), dictionary[i]);
+    const parts = decompressed.split(token);
+    // Entries can hold other entries, so a short code could unpack without end
+    if (decompressed.length + (parts.length - 1) * dictionary[i].length > MAX_SAVE_LENGTH) {
+      throw new Error('Save code is too large');
+    }
+    decompressed = parts.join(dictionary[i]);
   }
   
   return decompressed;
@@ -469,6 +485,7 @@ export function encodeGameState(state: GameState): string {
       return Object.keys(loadout).length > 0 ? loadout : undefined;
     })(),
     m: state.activeMods.length > 0 ? state.activeMods : undefined,
+    c: compendiumToBits(state.compendium ?? []) || undefined,
     b: state.bossDrops.length > 0 ? state.bossDrops.map(minimizeItem).filter((item): item is any => item != null) : undefined,
     S: (() => {
       const settings: any = {};
@@ -544,6 +561,7 @@ export function encodeGameState(state: GameState): string {
  */
 export function decodeGameState(code: string): Partial<GameState> | null {
   try {
+    if (code.length > MAX_CODE_LENGTH) return null;
     // Decode base128 to UTF-8 bytes, then to string
     const utf8Bytes = decodeBase128(code);
     const baseDecoded = new TextDecoder().decode(utf8Bytes);
@@ -564,60 +582,42 @@ export function decodeGameState(code: string): Partial<GameState> | null {
       S: { '1': 0.5, '2': 0.5, '3': 'left', '4': 'floating' },
     });
     
-    // Expand short property names to full names and restore items
-    const expanded: any = {
-      currentLevel: saveData.l ?? 1,
-      stats: saveData.s ?? INITIAL_STATS,
-      inventory: (saveData.I ?? []).map((item: any) => restoreItem(item)),
-      loadout: {
+    if (minimized === null || typeof minimized !== 'object' || Array.isArray(minimized)) return null;
+
+    // Expand short property names to full names. Every value is checked, because a code can come
+    // from anyone.
+    const items = (list: unknown) => cleanItems(Array.isArray(list) ? list.filter(Boolean).map(restoreItem) : []);
+    const S = saveData.S ?? {};
+    return {
+      currentLevel: cleanLevel(saveData.l),
+      stats: cleanStats(saveData.s),
+      inventory: items(saveData.I),
+      loadout: cleanLoadout({
         weapon: saveData.Lo?.w ? restoreItem(saveData.Lo.w) : null,
         armor: saveData.Lo?.a ? restoreItem(saveData.Lo.a) : null,
         utility: saveData.Lo?.u ? restoreItem(saveData.Lo.u) : null,
-      },
-      activeMods: saveData.m ?? [],
-      bossDrops: (saveData.b ?? []).map((item: any) => restoreItem(item)),
-      settings: {
-        musicVolume: saveData.S?.['1'] ?? 0.5,
-        sfxVolume: saveData.S?.['2'] ?? 0.5,
-        joystickPosition: saveData.S?.['3'] ?? 'left',
-        mobileControlType: normalizeMobileControlType(saveData.S?.['4']),
-        renderQuality: saveData.S?.['5'] ?? 'auto',
-        controlOpacity: saveData.S?.['6'] ?? 0.85,
-        controlSize: saveData.S?.['7'] ?? 1,
-        hapticsEnabled: saveData.S?.['8'] !== 0,
-        touchSensitivity: normalizeTouchSensitivity(saveData.S?.['9']),
-        dpadSize: saveData.S?.['10'] ?? 1,
-        sectorTimerSide: saveData.S?.['11'] === 'left' ? 'left' : 'right',
-        relaxedTimer: saveData.S?.['12'] === 1,
-        gameplayView: saveData.S?.['13'] === 1 ? 'perspective' : 'top-down',
-      },
+      }),
+      activeMods: cleanMods(saveData.m),
+      bossDrops: items(saveData.b),
+      // Codes made before the compendium was in them have no `c`
+      compendium: compendiumFromBits(saveData.c),
+      settings: cleanSettings({
+        musicVolume: S['1'],
+        sfxVolume: S['2'],
+        joystickPosition: S['3'],
+        mobileControlType: S['4'],
+        renderQuality: S['5'],
+        controlOpacity: S['6'],
+        controlSize: S['7'],
+        hapticsEnabled: S['8'] !== 0,
+        touchSensitivity: S['9'],
+        dpadSize: S['10'],
+        sectorTimerSide: S['11'],
+        relaxedTimer: S['12'] === 1,
+        gameplayView: S['13'] === 1 ? 'perspective' : 'top-down',
+      }),
+      screen: 'lobby', // Always start at lobby when loading from code
     };
-    
-    // Validate the structure
-    if (
-      typeof expanded === 'object' &&
-      expanded !== null &&
-      typeof expanded.currentLevel === 'number' &&
-      expanded.stats &&
-      Array.isArray(expanded.inventory) &&
-      expanded.loadout &&
-      Array.isArray(expanded.activeMods) &&
-      Array.isArray(expanded.bossDrops) &&
-      expanded.settings
-    ) {
-      return {
-        currentLevel: expanded.currentLevel,
-        stats: expanded.stats,
-        inventory: expanded.inventory,
-        loadout: expanded.loadout,
-        activeMods: expanded.activeMods,
-        bossDrops: expanded.bossDrops,
-        settings: expanded.settings,
-        screen: 'lobby', // Always start at lobby when loading from code
-      };
-    }
-    
-    return null;
   } catch (error) {
     console.error('Failed to decode game state:', error);
     return null;

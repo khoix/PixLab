@@ -1,0 +1,32 @@
+# Makes the ZIP for itch.io. Run it by hand: Actions > itch.io build > Run workflow.
+# It publishes nothing: the ZIP is the run's artifact, and the owner uploads it.
+name: itch.io build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:unit
+      - run: npm run build:itch
+      # GitHub wraps an artifact in a ZIP of its own. Unpack that once; the ZIP
+      # inside it is the one to upload.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pixel-labyrinth-itch
+          path: build/itch/*.zip
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
